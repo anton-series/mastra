@@ -198,6 +198,30 @@ template as a short form that you want the assistant to keep up to date.
 - **Mention update rules in `instructions`.** You can instruct how and when to fill or clear parts of
   the template directly in the agent's `instructions` field.
 
+## Custom working memory instructions
+
+If the default working memory behavior is too aggressive for your template, set `workingMemory.instructions` to add template-specific rules to the generated system prompt.
+
+```typescript
+const memory = new Memory({
+  options: {
+    workingMemory: {
+      enabled: true,
+      template: `
+# User preferences across all conversations (3 brief notes):
+- 
+- 
+- 
+`,
+      instructions:
+        'Only store user preferences that were explicitly stated. Keep exactly three brief bullets. Do not store task details or incidental facts unless the user asks you to remember them.',
+    },
+  },
+})
+```
+
+Mastra still includes the built-in working memory guidance, but your custom instructions are added to the prompt and take precedence if they conflict with the generic defaults.
+
 ### Alternative Template Styles
 
 Use a shorter single block if you only need a few items:

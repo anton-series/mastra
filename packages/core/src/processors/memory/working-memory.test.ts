@@ -226,6 +226,55 @@ describe('WorkingMemory', () => {
       expect(resultMessages[0].content).toContain('- Field 1:');
     });
 
+    it('should append custom working memory instructions', async () => {
+      const processor = new WorkingMemory({
+        storage: mockStorage,
+        scope: 'thread',
+        instructions: 'Only store user preferences that were explicitly stated. Keep entries brief.',
+      });
+
+      const threadId = 'thread-123';
+
+      requestContext.set('MastraMemory', {
+        thread: { id: threadId, resourceId: 'resource-1', title: 'Test', createdAt: new Date(), updatedAt: new Date() },
+        resourceId: 'resource-1',
+      });
+
+      vi.mocked(mockStorage.getThreadById).mockResolvedValue({
+        id: threadId,
+        resourceId: 'resource-1',
+        title: 'Test Thread',
+        metadata: { workingMemory: 'Some data' },
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const messages: MastraDBMessage[] = [
+        {
+          id: 'msg-1',
+          role: 'user',
+          content: { format: 2, parts: [{ type: 'text', text: 'Hello' }] },
+          createdAt: new Date(),
+        },
+      ];
+
+      const messageList = new MessageList();
+      messageList.add(messages, 'input');
+      const result = await processor.processInput({
+        messages,
+        messageList,
+        abort: () => {
+          throw new Error('Aborted');
+        },
+        requestContext,
+      });
+
+      const resultMessages = result instanceof MessageList ? result.get.all.aiV5.prompt() : result;
+      expect(resultMessages[0].content).toContain('Custom instructions:');
+      expect(resultMessages[0].content).toContain('Only store user preferences that were explicitly stated.');
+      expect(resultMessages[0].content).toContain('follow the custom instructions');
+    });
+
     it('should use VNext instruction format when useVNext is true', async () => {
       const processor = new WorkingMemory({
         storage: mockStorage,
@@ -272,6 +321,56 @@ describe('WorkingMemory', () => {
       const resultMessages = result instanceof MessageList ? result.get.all.aiV5.prompt() : result;
       expect(resultMessages[0].content).toContain('If your memory has not changed');
       expect(resultMessages[0].content).toContain('Information not being relevant to the current conversation');
+    });
+
+    it('should include custom instructions in VNext mode', async () => {
+      const processor = new WorkingMemory({
+        storage: mockStorage,
+        scope: 'thread',
+        useVNext: true,
+        instructions: 'Only track items that fit the template. Ignore incidental facts unless explicitly requested.',
+      });
+
+      const threadId = 'thread-123';
+
+      requestContext.set('MastraMemory', {
+        thread: { id: threadId, resourceId: 'resource-1', title: 'Test', createdAt: new Date(), updatedAt: new Date() },
+        resourceId: 'resource-1',
+      });
+
+      vi.mocked(mockStorage.getThreadById).mockResolvedValue({
+        id: threadId,
+        resourceId: 'resource-1',
+        title: 'Test Thread',
+        metadata: { workingMemory: 'Some data' },
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const messages: MastraDBMessage[] = [
+        {
+          id: 'msg-1',
+          role: 'user',
+          content: { format: 2, parts: [{ type: 'text', text: 'Hello' }] },
+          createdAt: new Date(),
+        },
+      ];
+
+      const messageList = new MessageList();
+      messageList.add(messages, 'input');
+      const result = await processor.processInput({
+        messages,
+        messageList,
+        abort: () => {
+          throw new Error('Aborted');
+        },
+        requestContext,
+      });
+
+      const resultMessages = result instanceof MessageList ? result.get.all.aiV5.prompt() : result;
+      expect(resultMessages[0].content).toContain('Custom instructions:');
+      expect(resultMessages[0].content).toContain('Only track items that fit the template.');
+      expect(resultMessages[0].content).toContain('follow the custom instructions');
     });
 
     it('should return original messages when no threadId or resourceId', async () => {

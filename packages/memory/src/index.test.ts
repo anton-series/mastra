@@ -1,6 +1,6 @@
 import { MessageList } from '@mastra/core/agent';
 import type { MastraDBMessage } from '@mastra/core/agent';
-import type { MemoryConfig } from '@mastra/core/memory';
+import type { MemoryConfig, WorkingMemoryTemplate } from '@mastra/core/memory';
 import { RequestContext } from '@mastra/core/request-context';
 import { InMemoryStore } from '@mastra/core/storage';
 import type { MastraVector } from '@mastra/core/vector';
@@ -20,6 +20,22 @@ class TestableMemoryWithWorkingMemory extends Memory {
   }): Promise<{ success: boolean; reason: string }> {
     return this.__experimental_updateWorkingMemoryVNext(args);
   }
+
+  public testGetWorkingMemoryToolInstruction(args: {
+    template: WorkingMemoryTemplate;
+    data: string | null;
+    instructions?: string;
+  }) {
+    return this.getWorkingMemoryToolInstruction(args);
+  }
+
+  public testGetWorkingMemoryToolInstructionVNext(args: {
+    template: WorkingMemoryTemplate;
+    data: string | null;
+    instructions?: string;
+  }) {
+    return this.__experimental_getWorkingMemoryToolInstructionVNext(args);
+  }
 }
 
 // Expose protected method for testing
@@ -30,6 +46,38 @@ class TestableMemory extends Memory {
 }
 
 describe('Memory', () => {
+  describe('working memory instructions', () => {
+    const memory = new TestableMemoryWithWorkingMemory();
+    const template: WorkingMemoryTemplate = {
+      format: 'markdown',
+      content: '# User Preferences\n- Preferences:',
+    };
+
+    it('should append custom instructions to the stable working memory prompt', () => {
+      const instruction = memory.testGetWorkingMemoryToolInstruction({
+        template,
+        data: '- Preferences: concise answers',
+        instructions: 'Only store explicit preferences. Keep the memory to three short bullets.',
+      });
+
+      expect(instruction).toContain('Custom instructions:');
+      expect(instruction).toContain('Only store explicit preferences.');
+      expect(instruction).toContain('follow the custom instructions');
+    });
+
+    it('should append custom instructions to the vnext working memory prompt', () => {
+      const instruction = memory.testGetWorkingMemoryToolInstructionVNext({
+        template,
+        data: '- Preferences: concise answers',
+        instructions: 'Only update template fields that changed. Do not add unrelated facts.',
+      });
+
+      expect(instruction).toContain('Custom instructions:');
+      expect(instruction).toContain('Only update template fields that changed.');
+      expect(instruction).toContain('follow the custom instructions');
+    });
+  });
+
   describe('updateMessageToHideWorkingMemoryV2', () => {
     const memory = new TestableMemory();
 

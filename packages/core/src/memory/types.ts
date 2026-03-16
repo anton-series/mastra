@@ -179,6 +179,12 @@ type BaseWorkingMemory = {
    * @default 'resource'
    */
   scope?: 'thread' | 'resource';
+  /**
+   * Additional instructions appended to the generated working memory system prompt.
+   * Use this to tighten or specialize how the agent updates working memory for a given template.
+   * When these instructions conflict with the generic defaults, the custom instructions take precedence.
+   */
+  instructions?: string;
   /** @deprecated The `use` option has been removed. Working memory always uses tool-call mode. */
   use?: never;
 };

@@ -1037,10 +1037,14 @@ ${workingMemory}`;
       ? this.__experimental_getWorkingMemoryToolInstructionVNext({
           template: workingMemoryTemplate,
           data: workingMemoryData,
+          instructions:
+            typeof memoryConfig?.workingMemory === 'object' ? memoryConfig.workingMemory.instructions : undefined,
         })
       : this.getWorkingMemoryToolInstruction({
           template: workingMemoryTemplate,
           data: workingMemoryData,
+          instructions:
+            typeof memoryConfig?.workingMemory === 'object' ? memoryConfig.workingMemory.instructions : undefined,
         });
   }
 
@@ -1060,9 +1064,11 @@ ${workingMemory}`;
   protected getWorkingMemoryToolInstruction({
     template,
     data,
+    instructions,
   }: {
     template: WorkingMemoryTemplate;
     data: string | null;
+    instructions?: string;
   }) {
     const emptyWorkingMemoryTemplateObject =
       template.format === 'json' ? generateEmptyFromSchema(template.content) : null;
@@ -1101,6 +1107,8 @@ ${hasEmptyWorkingMemoryTemplateObject ? JSON.stringify(emptyWorkingMemoryTemplat
 ${data}
 </working_memory_data>
 
+${this.getCustomInstructionsBlock(instructions)}
+
 Notes:
 - Update memory whenever referenced information changes
 - If you're unsure whether to store something, store it (eg if the user tells you information about themselves, call updateWorkingMemory immediately to update it)
@@ -1114,9 +1122,11 @@ Notes:
   protected __experimental_getWorkingMemoryToolInstructionVNext({
     template,
     data,
+    instructions,
   }: {
     template: WorkingMemoryTemplate;
     data: string | null;
+    instructions?: string;
   }) {
     return `WORKING_MEMORY_SYSTEM_INSTRUCTION:
 Store and update any conversation-relevant information by calling the updateWorkingMemory tool.
@@ -1137,6 +1147,8 @@ ${template.content}
 ${data}
 </working_memory_data>
 
+${this.getCustomInstructionsBlock(instructions)}
+
 Notes:
 - Update memory whenever referenced information changes
 ${
@@ -1150,6 +1162,17 @@ ${
 - IMPORTANT: You MUST call updateWorkingMemory in every response to a prompt where you received relevant information if that information is not already stored.
 - IMPORTANT: Preserve the ${template.format === 'json' ? 'JSON' : 'Markdown'} formatting structure above while updating the content.
 `;
+  }
+
+  protected getCustomInstructionsBlock(instructions?: string) {
+    if (!instructions) {
+      return '';
+    }
+
+    return `Custom instructions:
+${instructions}
+
+IMPORTANT: If these custom instructions conflict with the generic guidance in this system prompt, follow the custom instructions.`;
   }
 
   /**

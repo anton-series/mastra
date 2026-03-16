@@ -21,6 +21,11 @@ export interface WorkingMemoryConfig {
    * @default 'resource'
    */
   scope?: 'thread' | 'resource';
+  /**
+   * Additional instructions appended to the generated working memory system prompt.
+   * When these instructions conflict with the generic defaults, the custom instructions take precedence.
+   */
+  instructions?: string;
   useVNext?: boolean;
   /**
    * When true, working memory is read-only - the data is provided as context
@@ -69,6 +74,7 @@ export class WorkingMemory implements Processor {
       storage: MemoryStorage;
       template?: WorkingMemoryTemplate;
       scope?: 'thread' | 'resource';
+      instructions?: string;
       useVNext?: boolean;
       readOnly?: boolean;
       templateProvider?: {
@@ -140,9 +146,17 @@ export class WorkingMemory implements Processor {
     if (isReadOnly) {
       instruction = this.getReadOnlyWorkingMemoryInstruction({ template, data: workingMemoryData });
     } else if (this.options.useVNext) {
-      instruction = this.getWorkingMemoryToolInstructionVNext({ template, data: workingMemoryData });
+      instruction = this.getWorkingMemoryToolInstructionVNext({
+        template,
+        data: workingMemoryData,
+        instructions: this.options.instructions,
+      });
     } else {
-      instruction = this.getWorkingMemoryToolInstruction({ template, data: workingMemoryData });
+      instruction = this.getWorkingMemoryToolInstruction({
+        template,
+        data: workingMemoryData,
+        instructions: this.options.instructions,
+      });
     }
 
     // If we have a MessageList, add working memory to it with source: 'memory'
@@ -177,9 +191,11 @@ export class WorkingMemory implements Processor {
   private getWorkingMemoryToolInstruction({
     template,
     data,
+    instructions,
   }: {
     template: WorkingMemoryTemplate;
     data: string | null;
+    instructions?: string;
   }): string {
     const emptyWorkingMemoryTemplateObject =
       template.format === 'json' ? this.generateEmptyFromSchema(template.content) : null;
@@ -218,6 +234,8 @@ ${hasEmptyWorkingMemoryTemplateObject ? JSON.stringify(emptyWorkingMemoryTemplat
 ${data}
 </working_memory_data>
 
+${this.getCustomInstructionsBlock(instructions)}
+
 Notes:
 - Update memory whenever referenced information changes
 - If you're unsure whether to store something, store it (eg if the user tells you information about themselves, call updateWorkingMemory immediately to update it)
@@ -231,9 +249,11 @@ Notes:
   private getWorkingMemoryToolInstructionVNext({
     template,
     data,
+    instructions,
   }: {
     template: WorkingMemoryTemplate;
     data: string | null;
+    instructions?: string;
   }): string {
     return `WORKING_MEMORY_SYSTEM_INSTRUCTION:
 Store and update any conversation-relevant information by calling the updateWorkingMemory tool.
@@ -254,6 +274,8 @@ ${template.content}
 ${data}
 </working_memory_data>
 
+${this.getCustomInstructionsBlock(instructions)}
+
 Notes:
 - Update memory whenever referenced information changes
 ${
@@ -267,6 +289,17 @@ ${
 - IMPORTANT: You MUST call updateWorkingMemory in every response to a prompt where you received relevant information if that information is not already stored.
 - IMPORTANT: Preserve the ${template.format === 'json' ? 'JSON' : 'Markdown'} formatting structure above while updating the content.
 `;
+  }
+
+  private getCustomInstructionsBlock(instructions?: string): string {
+    if (!instructions) {
+      return '';
+    }
+
+    return `Custom instructions:
+${instructions}
+
+IMPORTANT: If these custom instructions conflict with the generic guidance in this system prompt, follow the custom instructions.`;
   }
 
   /**

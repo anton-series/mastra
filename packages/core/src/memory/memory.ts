@@ -648,6 +648,10 @@ https://mastra.ai/en/docs/memory/overview`,
             storage: memoryStore,
             template,
             scope: typeof effectiveConfig.workingMemory === 'object' ? effectiveConfig.workingMemory.scope : undefined,
+            instructions:
+              typeof effectiveConfig.workingMemory === 'object'
+                ? effectiveConfig.workingMemory.instructions
+                : undefined,
             useVNext:
               typeof effectiveConfig.workingMemory === 'object' &&
               'version' in effectiveConfig.workingMemory &&

@@ -82,6 +82,13 @@ const processor = new WorkingMemory({
             default: "'resource'",
           },
           {
+            name: 'instructions',
+            type: 'string',
+            description:
+              'Additional working memory guidance appended to the generated system prompt. Use this to make the processor more strict or template-specific. Custom instructions take precedence when they conflict with the generic defaults.',
+            isOptional: true,
+          },
+          {
             name: 'useVNext',
             type: 'boolean',
             description: 'Use the next-generation instruction format with improved guidelines',
